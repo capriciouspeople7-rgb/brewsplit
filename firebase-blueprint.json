@@ -1,0 +1,88 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "BrewSplit registered user profile and role details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique user ID matching Firebase Auth UID" },
+        "name": { "type": "string", "description": "Full name of the user" },
+        "email": { "type": "string", "description": "Email address of the user" },
+        "phone": { "type": "string", "description": "Phone number of the user" },
+        "role": { "type": "string", "enum": ["admin", "manager", "crew"], "description": "System access role" },
+        "profileImage": { "type": "string", "description": "URL of the profile image" },
+        "qrCodeImage": { "type": "string", "description": "URL of the UPI payment QR Code" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" }
+      },
+      "required": ["id", "name", "email", "role", "createdAt"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Drink batch purchase record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique purchase ID" },
+        "batchId": { "type": "string", "description": "Auto-generated unique batch ID" },
+        "drinkType": { "type": "string", "enum": ["beer", "hard_liquor", "other"], "description": "Category of drink purchased" },
+        "brandName": { "type": "string", "description": "Brand name of the drink" },
+        "purchaseDate": { "type": "string", "format": "date", "description": "Date of purchase" },
+        "quantity": { "type": "number", "description": "Quantity purchased" },
+        "amountPaid": { "type": "number", "description": "Base drink bill amount" },
+        "permitAmount": { "type": "number", "description": "Permit cost" },
+        "chakhnaAmount": { "type": "number", "description": "Snacks or chakhna cost" },
+        "totalCost": { "type": "number", "description": "Calculated total purchase cost (bill + permit + chakhna)" },
+        "unitPrice": { "type": "number", "description": "Calculated price per unit (totalCost / quantity)" },
+        "purchasedBy": { "type": "string", "description": "User ID who made the purchase" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Record creation timestamp" }
+      },
+      "required": ["id", "batchId", "drinkType", "brandName", "purchaseDate", "quantity", "amountPaid", "permitAmount", "chakhnaAmount", "totalCost", "unitPrice", "purchasedBy", "createdAt"]
+    },
+    "Consumption": {
+      "title": "Consumption",
+      "description": "Drink consumption record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique consumption record ID" },
+        "userId": { "type": "string", "description": "User ID who consumed the unit" },
+        "batchId": { "type": "string", "description": "Batch ID consumed from" },
+        "quantityConsumed": { "type": "number", "description": "Quantity consumed from the batch" },
+        "costPerUnit": { "type": "number", "description": "Unit price of the batch at time of consumption" },
+        "totalCost": { "type": "number", "description": "Total cost of consumption (quantityConsumed * costPerUnit)" },
+        "timestamp": { "type": "string", "format": "date-time", "description": "Time of consumption" }
+      },
+      "required": ["id", "userId", "batchId", "quantityConsumed", "costPerUnit", "totalCost", "timestamp"]
+    },
+    "Settlement": {
+      "title": "Settlement",
+      "description": "Money transfer settlement record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique settlement ID" },
+        "fromUser": { "type": "string", "description": "User ID who owes money" },
+        "toUser": { "type": "string", "description": "User ID who is owed money" },
+        "amount": { "type": "number", "description": "Settlement payment amount" },
+        "status": { "type": "string", "enum": ["pending", "paid"], "description": "Settlement status" },
+        "paymentDate": { "type": "string", "format": "date-time", "description": "Time of settlement payment" }
+      },
+      "required": ["id", "fromUser", "toUser", "amount", "status"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profiles in the BrewSplit system"
+    },
+    "purchases/{purchaseId}": {
+      "schema": "Purchase",
+      "description": "Purchase batch records"
+    },
+    "consumption/{consumptionId}": {
+      "schema": "Consumption",
+      "description": "Individual user consumption logs"
+    },
+    "settlements/{settlementId}": {
+      "schema": "Settlement",
+      "description": "Money settlement history between users"
+    }
+  }
+}

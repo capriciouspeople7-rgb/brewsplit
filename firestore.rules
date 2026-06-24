@@ -1,0 +1,83 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper to check if user is authenticated
+    function isAuth() {
+      return request.auth != null;
+    }
+    
+    // Helper to get user data
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+    
+    // Helper to check if user has a specific stored role
+    function hasRole(role) {
+      return isAuth() && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+        getUserData(request.auth.uid).role == role;
+    }
+    
+    // Helper to check user roles (with admin email fallback to avoid cold-start bootstrap locks)
+    function isAdmin() {
+      return isAuth() && (
+        hasRole('admin') ||
+        (request.auth.token != null && 
+         request.auth.token.email != null && (
+           request.auth.token.email == 'sameer@brewsplit.io' ||
+           request.auth.token.email == 'capriciouspeople7@gmail.com' ||
+           request.auth.token.email.matches('.*[sS][aA][mM][eE][eE][rR].*') ||
+           request.auth.token.email.matches('.*[aA][dD][mM][iI][nN].*')
+         )
+        )
+      );
+    }
+    
+    function isManager() {
+      return isAuth() && (
+        isAdmin() || 
+        hasRole('manager')
+      );
+    }
+    
+    function isCrew() {
+      return isAuth();
+    }
+
+    // Users Collection rules
+    match /users/{userId} {
+      allow read: if isAuth();
+      allow create: if isAuth() && (request.auth.uid == userId || isAdmin());
+      allow update: if isAuth() && (request.auth.uid == userId || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // Purchases Collection rules
+    match /purchases/{purchaseId} {
+      allow read: if isAuth();
+      allow create, update, delete: if isManager();
+    }
+
+    // Consumption Collection rules
+    match /consumption/{consumptionId} {
+      allow read: if isAuth();
+      allow create: if isAuth();
+      allow update, delete: if isAuth() && (
+        isManager() || 
+        resource.data.userId == request.auth.uid
+      );
+    }
+
+    // Settlements Collection rules
+    match /settlements/{settlementId} {
+      allow read: if isAuth();
+      allow create: if isAuth();
+      allow update: if isManager() || (
+        request.resource.data.fromUser == request.auth.uid || 
+        request.resource.data.toUser == request.auth.uid
+      );
+      allow delete: if isAdmin();
+    }
+  }
+}
