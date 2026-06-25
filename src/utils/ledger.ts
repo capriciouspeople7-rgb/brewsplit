@@ -56,12 +56,86 @@ export function calculateLedger(
       consumedMap[c.userId] = c.totalCost;
     }
   });
+
+  // Calculate direct pairwise debts based on batch consumption
+  // directDebts[fromUserId][toUserId] = amount fromUserId owes toUserId
+  const directDebts: Record<string, Record<string, number>> = {};
+  users.forEach(u1 => {
+    directDebts[u1.id] = {};
+    users.forEach(u2 => {
+      directDebts[u1.id][u2.id] = 0;
+    });
+  });
+
+  // Map batchId to purchaserUserId
+  const batchPurchaserMap: Record<string, string> = {};
+  purchases.forEach(p => {
+    batchPurchaserMap[p.batchId] = p.purchasedBy;
+  });
+
+  // Populate direct debts from consumption where consumer !== purchaser
+  consumptions.forEach(c => {
+    const purchaserId = batchPurchaserMap[c.batchId];
+    if (purchaserId && purchaserId !== c.userId) {
+      directDebts[c.userId][purchaserId] += c.totalCost;
+    }
+  });
+
+  // Factor in paid and pending settlements
+  settlements.forEach(s => {
+    if (s.status === "paid" || s.status === "pending") {
+      // s.fromUser paid/promised s.toUser, reducing s.fromUser's debt to s.toUser
+      if (directDebts[s.fromUser] && directDebts[s.fromUser][s.toUser] !== undefined) {
+        directDebts[s.fromUser][s.toUser] -= s.amount;
+      }
+    }
+  });
+
+  // Generate suggested settlements by netting pairwise debts
+  const suggestions: SuggestedSettlement[] = [];
+  
+  for (let i = 0; i < users.length; i++) {
+    for (let j = i + 1; j < users.length; j++) {
+      const u1 = users[i];
+      const u2 = users[j];
+
+      const u1OwesU2 = directDebts[u1.id][u2.id] || 0;
+      const u2OwesU1 = directDebts[u2.id][u1.id] || 0;
+
+      const netOwed = u1OwesU2 - u2OwesU1;
+
+      if (netOwed > 0.1) {
+        suggestions.push({
+          fromUser: u1,
+          toUser: u2,
+          amount: Math.round(netOwed * 100) / 100
+        });
+      } else if (netOwed < -0.1) {
+        suggestions.push({
+          fromUser: u2,
+          toUser: u1,
+          amount: Math.round(Math.abs(netOwed) * 100) / 100
+        });
+      }
+    }
+  }
+
+  // Calculate net balances for each user based on suggested outstanding debts/credits
+  const netBalanceMap: Record<string, number> = {};
+  users.forEach(u => {
+    netBalanceMap[u.id] = 0;
+  });
+
+  suggestions.forEach(s => {
+    netBalanceMap[s.fromUser.id] -= s.amount;
+    netBalanceMap[s.toUser.id] += s.amount;
+  });
   
   // Compile balances
   users.forEach(user => {
     const totalPaid = paidMap[user.id] || 0;
     const totalConsumed = consumedMap[user.id] || 0;
-    const netBalance = totalPaid - totalConsumed;
+    const netBalance = netBalanceMap[user.id] || 0;
     
     balances.push({
       user,
@@ -70,68 +144,6 @@ export function calculateLedger(
       netBalance
     });
   });
-
-  // Adjust netBalance based on paid (cleared) settlements
-  settlements.forEach(s => {
-    if (s.status === "paid") {
-      const fromBal = balances.find(b => b.user.id === s.fromUser);
-      if (fromBal) {
-        fromBal.netBalance += s.amount;
-      }
-      const toBal = balances.find(b => b.user.id === s.toUser);
-      if (toBal) {
-        toBal.netBalance -= s.amount;
-      }
-    }
-  });
-  
-  // Generate settlement suggestions (Who owes Whom)
-  // We use a classic greedy algorithm to settle balances.
-  // Creditors (balance > 0) will receive money.
-  // Debtors (balance < 0) will pay money.
-  const creditors = balances
-    .filter(b => b.netBalance > 0.1)
-    .map(b => ({ userId: b.user.id, balance: b.netBalance, user: b.user }))
-    .sort((a, b) => b.balance - a.balance); // sort descending
-    
-  const debtors = balances
-    .filter(b => b.netBalance < -0.1)
-    .map(b => ({ userId: b.user.id, balance: Math.abs(b.netBalance), user: b.user }))
-    .sort((a, b) => b.balance - a.balance); // sort descending
-    
-  const suggestions: SuggestedSettlement[] = [];
-  
-  let cIdx = 0;
-  let dIdx = 0;
-  
-  // Clone balances for tracking
-  const cTemp = creditors.map(c => ({ ...c }));
-  const dTemp = debtors.map(d => ({ ...d }));
-  
-  while (cIdx < cTemp.length && dIdx < dTemp.length) {
-    const creditor = cTemp[cIdx];
-    const debtor = dTemp[dIdx];
-    
-    const settleAmount = Math.min(creditor.balance, debtor.balance);
-    
-    if (settleAmount > 0.1) {
-      suggestions.push({
-        fromUser: debtor.user,
-        toUser: creditor.user,
-        amount: Math.round(settleAmount * 100) / 100
-      });
-      
-      creditor.balance -= settleAmount;
-      debtor.balance -= settleAmount;
-    }
-    
-    if (creditor.balance < 0.1) {
-      cIdx++;
-    }
-    if (debtor.balance < 0.1) {
-      dIdx++;
-    }
-  }
   
   const totalExpenses = purchases.reduce((sum, p) => sum + p.totalCost, 0);
   const totalConsumedValue = consumptions.reduce((sum, c) => sum + c.totalCost, 0);

@@ -18,30 +18,35 @@ export const DashboardView: React.FC<{ setView: (v: string) => void }> = ({ setV
   // Payee QR modal state
   const [activePayee, setActivePayee] = useState<UserProfile | null>(null);
   const [payeeAmount, setPayeeAmount] = useState<number>(0);
+  const [activeSettlementId, setActiveSettlementId] = useState<string | null>(null);
   const [copiedUPI, setCopiedUPI] = useState(false);
   const [sendingReminder, setSendingReminder] = useState<string | null>(null);
   const [remindersEnabled, setRemindersEnabled] = useState(true);
 
-  const handleMarkReceived = async (debtorId: string, amount: number) => {
+  const handleMarkReceived = async (debtorId: string, amount: number, settlementId: string | null = null) => {
     if (!currentUserProfile) return;
     const debtorName = users.find(u => u.id === debtorId)?.name || 'Crew Member';
     
     if (window.confirm(`Mark ₹${amount} as received from ${debtorName}? This will instantly settle their outstanding debt in the database.`)) {
       try {
-        // Find if there is an existing pending settlement document
-        const existingPending = settlements.find(
-          s => s.fromUser === debtorId && s.toUser === currentUserProfile.id && s.status === "pending"
-        );
-        
-        if (existingPending) {
-          await updateSettlementStatus(existingPending.id, "paid");
+        if (settlementId) {
+          await updateSettlementStatus(settlementId, "paid");
         } else {
-          await addSettlement({
-            fromUser: debtorId,
-            toUser: currentUserProfile.id,
-            amount: amount,
-            status: "paid"
-          });
+          // Find if there is an existing pending settlement document
+          const existingPending = settlements.find(
+            s => s.fromUser === debtorId && s.toUser === currentUserProfile.id && s.status === "pending"
+          );
+          
+          if (existingPending) {
+            await updateSettlementStatus(existingPending.id, "paid");
+          } else {
+            await addSettlement({
+              fromUser: debtorId,
+              toUser: currentUserProfile.id,
+              amount: amount,
+              status: "paid"
+            });
+          }
         }
       } catch (err) {
         alert("Failed to record payment.");
@@ -49,9 +54,73 @@ export const DashboardView: React.FC<{ setView: (v: string) => void }> = ({ setV
     }
   };
 
-  // Filter personal splits
-  const myDebts = suggestions.filter(s => s.fromUser.id === currentUserProfile?.id);
-  const myCollections = suggestions.filter(s => s.toUser.id === currentUserProfile?.id);
+  const handleConfirmPaid = async () => {
+    if (!activePayee) return;
+    const payeeName = activePayee.name;
+    if (window.confirm(`Mark ₹${payeeAmount} as paid to ${payeeName}? This will settle your outstanding debt.`)) {
+      try {
+        if (activeSettlementId) {
+          await updateSettlementStatus(activeSettlementId, "paid");
+        } else {
+          await addSettlement({
+            fromUser: currentUserProfile?.id || "",
+            toUser: activePayee.id,
+            amount: payeeAmount,
+            status: "paid"
+          });
+        }
+        setActivePayee(null);
+        setActiveSettlementId(null);
+      } catch (err) {
+        alert("Failed to confirm payment.");
+      }
+    }
+  };
+
+  // Filter personal splits (combining suggestions and pending settlements)
+  const myDebts = [
+    ...suggestions
+      .filter(s => s.fromUser.id === currentUserProfile?.id)
+      .map(s => ({
+        toUser: s.toUser,
+        amount: s.amount,
+        settlementId: null,
+        type: "suggested" as const
+      })),
+    ...settlements
+      .filter(s => s.status === "pending" && s.fromUser === currentUserProfile?.id)
+      .map(s => {
+        const toUserObj = users.find(u => u.id === s.toUser) || { id: s.toUser, name: "Crew Member", email: "crew@brewsplit.io" } as UserProfile;
+        return {
+          toUser: toUserObj,
+          amount: s.amount,
+          settlementId: s.id,
+          type: "pending" as const
+        };
+      })
+  ];
+
+  const myCollections = [
+    ...suggestions
+      .filter(s => s.toUser.id === currentUserProfile?.id)
+      .map(s => ({
+        fromUser: s.fromUser,
+        amount: s.amount,
+        settlementId: null,
+        type: "suggested" as const
+      })),
+    ...settlements
+      .filter(s => s.status === "pending" && s.toUser === currentUserProfile?.id)
+      .map(s => {
+        const fromUserObj = users.find(u => u.id === s.fromUser) || { id: s.fromUser, name: "Crew Member", email: "crew@brewsplit.io" } as UserProfile;
+        return {
+          fromUser: fromUserObj,
+          amount: s.amount,
+          settlementId: s.id,
+          type: "pending" as const
+        };
+      })
+  ];
 
   // 1. Calculate Stats
   const totalCrew = users.length;
@@ -152,7 +221,7 @@ export const DashboardView: React.FC<{ setView: (v: string) => void }> = ({ setV
                 My Settlement Ledger
               </h3>
               <p className="text-slate-400 text-xs mt-0.5 font-medium">
-                Real-time automatic balance splits, instant UPI QR payments, and automated free SMS reminders.
+                Real-time automatic balance splits, instant UPI QR payments, and automated free Email reminders.
               </p>
             </div>
             
@@ -213,6 +282,7 @@ export const DashboardView: React.FC<{ setView: (v: string) => void }> = ({ setV
                             onClick={() => {
                               setActivePayee(deb.toUser);
                               setPayeeAmount(deb.amount);
+                              setActiveSettlementId(deb.settlementId);
                               setCopiedUPI(false);
                             }}
                             className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 font-bold rounded-lg text-[10px] tracking-wide border border-amber-500/20 flex items-center gap-1 transition-all cursor-pointer"
@@ -260,7 +330,7 @@ export const DashboardView: React.FC<{ setView: (v: string) => void }> = ({ setV
                             <p className="text-xs font-bold text-slate-200 truncate">{col.fromUser.name}</p>
                             <p className="text-[9px] text-emerald-400/80 font-bold flex items-center gap-1 mt-0.5">
                               <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                              SMS Alerts Active (Free)
+                              Email Alerts Active (Free)
                             </p>
                           </div>
                         </div>
@@ -273,11 +343,11 @@ export const DashboardView: React.FC<{ setView: (v: string) => void }> = ({ setV
                                 setSendingReminder(col.fromUser.id);
                                 await new Promise(r => setTimeout(r, 800));
                                 setSendingReminder(null);
-                                alert(`✓ Free SMS reminder sent successfully to ${col.fromUser.name} (${col.fromUser.phone || "registered number"})! This notification uses our zero-cost gateway.`);
+                                alert(`✓ Free Email reminder sent successfully to ${col.fromUser.name} (${col.fromUser.email || "registered email"})! This notification uses our zero-cost gateway.`);
                               }}
                               disabled={sendingReminder !== null}
                               className="p-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-850 rounded-lg text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
-                              title="Send Instant SMS Reminder (Free)"
+                              title="Send Instant Email Reminder (Free)"
                             >
                               {sendingReminder === col.fromUser.id ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
@@ -287,7 +357,7 @@ export const DashboardView: React.FC<{ setView: (v: string) => void }> = ({ setV
                             </button>
                             
                             <button
-                              onClick={() => handleMarkReceived(col.fromUser.id, col.amount)}
+                              onClick={() => handleMarkReceived(col.fromUser.id, col.amount, col.settlementId)}
                               className="px-2.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold rounded-lg text-[10px] tracking-wide transition-all cursor-pointer flex items-center gap-1"
                             >
                               <Check className="h-3 w-3" /> Received
@@ -323,37 +393,61 @@ export const DashboardView: React.FC<{ setView: (v: string) => void }> = ({ setV
               <p className="text-slate-400 text-xs">Owed Amount: <span className="text-amber-500 font-mono font-extrabold">₹{payeeAmount}</span></p>
             </div>
 
-            <div className="bg-white p-4 rounded-2xl inline-block shadow-md mx-auto border-4 border-slate-850">
+             <a 
+              href={`upi://pay?pa=${activePayee.email.split("@")[0]}@upi&pn=${encodeURIComponent(activePayee.name)}&am=${payeeAmount}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-white p-4 rounded-2xl inline-block shadow-md mx-auto border-4 border-slate-850 hover:scale-[1.02] transition-transform block cursor-pointer"
+              title="Tap to open in UPI App"
+            >
               <img 
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=upi://pay?pa=${activePayee.email.split("@")[0]}@upi&pn=${encodeURIComponent(activePayee.name)}&am=${payeeAmount}`}
                 alt="UPI QR Code"
                 className="h-48 w-48 mx-auto"
               />
-            </div>
+              <span className="text-[9px] text-slate-500 font-bold block mt-1.5 uppercase tracking-wide">Tap to Open UPI App</span>
+            </a>
 
             <div className="space-y-3 pt-2">
-              <p className="text-[10px] text-slate-500">
-                This QR Code is dynamically bound with standard UPI specifications containing the payee name and precise amount. Scannable with any standard UPI App (GPay, PhonePe, Paytm).
-              </p>
-              
-              <div className="flex items-center gap-2">
+              <div className="bg-slate-950 p-2 border border-slate-900 rounded-xl flex items-center justify-between text-xs font-mono text-slate-400">
+                <span className="truncate">ID: {activePayee.email.split("@")[0]}@upi</span>
                 <button
                   onClick={() => {
-                    const upiUri = `upi://pay?pa=${activePayee.email.split("@")[0]}@upi&pn=${encodeURIComponent(activePayee.name)}&am=${payeeAmount}`;
-                    navigator.clipboard.writeText(upiUri);
+                    const upiId = `${activePayee.email.split("@")[0]}@upi`;
+                    navigator.clipboard.writeText(upiId);
                     setCopiedUPI(true);
                     setTimeout(() => setCopiedUPI(false), 2000);
                   }}
-                  className="flex-1 bg-slate-900 hover:bg-slate-800 border border-slate-800 py-2.5 rounded-xl text-xs font-bold text-slate-300 transition-all cursor-pointer"
+                  className="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-[10px] text-slate-300 rounded border border-slate-800 font-bold font-sans cursor-pointer shrink-0 ml-1"
                 >
-                  {copiedUPI ? "Copied Link!" : "Copy UPI Link"}
+                  {copiedUPI ? "Copied!" : "Copy ID"}
                 </button>
+              </div>
+
+              <div className="flex flex-col gap-2.5">
                 <a
                   href={`upi://pay?pa=${activePayee.email.split("@")[0]}@upi&pn=${encodeURIComponent(activePayee.name)}&am=${payeeAmount}`}
-                  className="flex-1 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer block text-center"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full block bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20 py-2.5 rounded-xl text-xs font-bold transition-all text-center cursor-pointer"
                 >
                   Open in UPI App
                 </a>
+
+                <div className="grid grid-cols-2 gap-3.5 pt-1.5 border-t border-slate-800/80">
+                  <button
+                    onClick={() => { setActivePayee(null); setActiveSettlementId(null); }}
+                    className="py-2.5 bg-slate-950 border border-slate-800 hover:bg-slate-900 text-slate-300 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                  >
+                    Close
+                  </button>
+                  <button
+                    onClick={handleConfirmPaid}
+                    className="py-2.5 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-extrabold rounded-xl text-xs transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    Confirm Paid
+                  </button>
+                </div>
               </div>
             </div>
           </div>

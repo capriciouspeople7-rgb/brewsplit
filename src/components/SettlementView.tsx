@@ -8,7 +8,7 @@ import { Settlement, UserProfile } from "../types";
 
 export const SettlementView: React.FC = () => {
   const { 
-    settlements, users, suggestions, balances, addSettlement, updateSettlementStatus, activeRole, currentUserProfile 
+    settlements, users, suggestions, balances, addSettlement, updateSettlementStatus, deleteSettlement, activeRole, currentUserProfile 
   } = useApp();
 
   const [selectedSuggestion, setSelectedSuggestion] = useState<{
@@ -22,6 +22,7 @@ export const SettlementView: React.FC = () => {
   const [qrModalId, setQrModalId] = useState<string | null>(null);
   
   const [loading, setLoading] = useState(false);
+  const [copiedUPI, setCopiedUPI] = useState(false);
 
   // Filter settlements
   const pendingSettlements = settlements.filter(s => s.status === "pending");
@@ -210,12 +211,32 @@ export const SettlementView: React.FC = () => {
 
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="text-sm font-extrabold text-orange-400 font-mono mr-1">₹{s.amount}</span>
-                        <button
-                          onClick={() => handlePayNow(s)}
-                          className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold rounded-lg text-[10px] tracking-wide transition-colors cursor-pointer"
-                        >
-                          Pay Now
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => handlePayNow(s)}
+                            className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold rounded-lg text-[10px] tracking-wide transition-colors cursor-pointer"
+                          >
+                            Pay Now
+                          </button>
+                          
+                          {(currentUserProfile?.role === "admin" || activeRole === "admin" || currentUserProfile?.id === s.fromUser || currentUserProfile?.id === s.toUser) && (
+                            <button
+                              onClick={async () => {
+                                if (window.confirm("Are you sure you want to delete/cancel this outstanding bill request?")) {
+                                  try {
+                                    await deleteSettlement(s.id);
+                                  } catch (err) {
+                                    alert("Failed to delete settlement.");
+                                  }
+                                }
+                              }}
+                              className="p-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-500 rounded-lg transition-colors cursor-pointer"
+                              title="Delete/Cancel Bill"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
@@ -295,13 +316,46 @@ export const SettlementView: React.FC = () => {
               </div>
 
               {/* QR Code image */}
-              <div className="p-3 bg-white rounded-xl border border-slate-850 max-w-[200px] w-full">
+              <a 
+                href={`upi://pay?pa=${qrModalUser.email.split("@")[0]}@upi&pn=${encodeURIComponent(qrModalUser.name)}&am=${qrModalAmount}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-3 bg-white rounded-xl border border-slate-850 max-w-[200px] w-full block hover:scale-[1.02] transition-transform"
+                title="Tap to open in UPI App"
+              >
                 <img 
-                  src={qrModalUser.qrCodeImage || `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=${qrModalUser.email.split("@")[0]}@upi&pn=${encodeURIComponent(qrModalUser.name)}&am=${qrModalAmount}`} 
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=${qrModalUser.email.split("@")[0]}@upi&pn=${encodeURIComponent(qrModalUser.name)}&am=${qrModalAmount}`} 
                   alt="UPI QR Code" 
-                  className="w-full h-auto object-contain"
+                  className="w-full h-auto object-contain mx-auto"
                   referrerPolicy="no-referrer"
                 />
+                <span className="text-[9px] text-slate-500 font-bold block mt-1.5 uppercase tracking-wide">Tap to Open UPI App</span>
+              </a>
+
+              <div className="w-full space-y-2">
+                <div className="bg-slate-950 p-2 border border-slate-900 rounded-xl flex items-center justify-between text-xs font-mono text-slate-400">
+                  <span className="truncate">ID: {qrModalUser.email.split("@")[0]}@upi</span>
+                  <button
+                    onClick={() => {
+                      const upiId = `${qrModalUser.email.split("@")[0]}@upi`;
+                      navigator.clipboard.writeText(upiId);
+                      setCopiedUPI(true);
+                      setTimeout(() => setCopiedUPI(false), 2000);
+                    }}
+                    className="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-[10px] text-slate-300 rounded border border-slate-800 font-bold font-sans cursor-pointer shrink-0 ml-1"
+                  >
+                    {copiedUPI ? "Copied!" : "Copy ID"}
+                  </button>
+                </div>
+
+                <a
+                  href={`upi://pay?pa=${qrModalUser.email.split("@")[0]}@upi&pn=${encodeURIComponent(qrModalUser.name)}&am=${qrModalAmount}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full block bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20 py-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer"
+                >
+                  Open in UPI App
+                </a>
               </div>
 
               <p className="text-[9px] text-slate-500 font-medium">

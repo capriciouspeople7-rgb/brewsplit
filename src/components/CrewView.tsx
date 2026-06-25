@@ -390,15 +390,21 @@ export const CrewView: React.FC = () => {
               {/* Role */}
               <div className="space-y-1">
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Role</label>
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="w-full bg-slate-950 border border-slate-800/80 focus:border-amber-500/50 rounded-xl py-2.5 px-3.5 text-xs text-slate-300 focus:outline-none"
-                >
-                  <option value="crew">Crew Member (Dashboard & settlements only)</option>
-                  <option value="manager">Manager (Add Purchases/Consumption & reports)</option>
-                  <option value="admin">Admin (Full operations control & settings)</option>
-                </select>
+                {(currentUserProfile?.role === "admin" || activeRole === "admin") ? (
+                  <select
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as UserRole)}
+                    className="w-full bg-slate-950 border border-slate-800/80 focus:border-amber-500/50 rounded-xl py-2.5 px-3.5 text-xs text-slate-300 focus:outline-none"
+                  >
+                    <option value="crew">Crew Member (Dashboard & settlements only)</option>
+                    <option value="manager">Manager (Add Purchases/Consumption & reports)</option>
+                    <option value="admin">Admin (Full operations control & settings)</option>
+                  </select>
+                ) : (
+                  <div className="w-full bg-slate-950/40 border border-slate-900 rounded-xl py-2.5 px-3.5 text-xs text-slate-400 select-none">
+                    <span className="uppercase font-bold tracking-wide text-slate-500">{role}</span>
+                  </div>
+                )}
               </div>
 
               {/* Optional Login Password */}

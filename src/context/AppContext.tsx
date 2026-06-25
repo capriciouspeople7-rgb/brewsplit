@@ -293,35 +293,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     addNotification("system", "Role Switched (Sandbox Mode)", `Simulating as role: ${role.toUpperCase()}`);
   };
 
-  // Run low stock and overdue calculations to trigger Toast Notifications
-  useEffect(() => {
-    if (purchases.length > 0) {
-      const stock = calculateStock(purchases, consumptions);
-      stock.forEach(item => {
-        if (item.drinkType === "beer" && item.availableQuantity <= settings.lowStockThresholdBeer && item.availableQuantity > 0) {
-          // Check if we already have a low stock notification to avoid spamming
-          const alreadyNotified = notifications.some(n => n.type === "low_inventory" && n.message.includes(item.brandName));
-          if (!alreadyNotified) {
-            addNotification(
-              "low_inventory", 
-              "Low Beer Stock!", 
-              `${item.brandName} is running low (${item.availableQuantity} left of ${item.initialQuantity}).`
-            );
-          }
-        } else if (item.drinkType === "hard_liquor" && item.availableQuantity <= settings.lowStockThresholdLiquor && item.availableQuantity > 0) {
-          const alreadyNotified = notifications.some(n => n.type === "low_inventory" && n.message.includes(item.brandName));
-          if (!alreadyNotified) {
-            addNotification(
-              "low_inventory", 
-              "Low Liquor Stock!", 
-              `${item.brandName} is running low (${Math.round(item.availableQuantity * 100)}% remaining).`
-            );
-          }
-        }
-      });
-    }
-  }, [purchases, consumptions, notifications]);
-
   // Database mutations
   const addPurchase = async (purchaseData: Omit<Purchase, "id" | "totalCost" | "unitPrice" | "createdAt">) => {
     const id = "p_" + Math.random().toString(36).substring(2, 9);
