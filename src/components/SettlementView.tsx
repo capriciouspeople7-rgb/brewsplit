@@ -274,9 +274,28 @@ export const SettlementView: React.FC = () => {
                       
                       <div className="flex items-center gap-3 shrink-0">
                         <span className="font-mono text-emerald-500 font-extrabold">₹{s.amount}</span>
-                        <span className="text-[9px] text-slate-600 bg-slate-950 px-2 py-0.5 rounded flex items-center gap-0.5">
-                          <Check className="h-2.5 w-2.5 text-emerald-500" /> Cleared
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[9px] text-slate-500 bg-slate-950 px-2 py-0.5 rounded flex items-center gap-0.5 font-bold uppercase tracking-wide">
+                            <Check className="h-2.5 w-2.5 text-emerald-500" /> Cleared
+                          </span>
+                          {(currentUserProfile?.role === "admin" || activeRole === "admin") && (
+                            <button
+                              onClick={async () => {
+                                if (window.confirm(`Revert this payment of ₹${s.amount} from ${debtor?.name} to ${creditor?.name} back to PENDING?`)) {
+                                  try {
+                                    await updateSettlementStatus(s.id, "pending");
+                                  } catch (err) {
+                                    alert("Failed to revert settlement status.");
+                                  }
+                                }
+                              }}
+                              className="px-2 py-0.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20 rounded text-[9px] font-extrabold uppercase tracking-wide transition-colors cursor-pointer"
+                              title="Revert back to Pending"
+                            >
+                              Revert
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
@@ -288,79 +307,80 @@ export const SettlementView: React.FC = () => {
       </div>
 
       {/* UPI QR Payment Modal */}
-      {qrModalUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-[#0F172A] border border-slate-800 rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl relative">
-            <button 
-              onClick={() => { setQrModalUser(null); setQrModalId(null); }}
-              className="absolute right-4 top-4 text-slate-400 hover:text-slate-200 transition-colors"
-            >
-              <X className="h-5 w-5" />
-            </button>
-
-            <div className="p-6 flex flex-col items-center text-center space-y-4">
-              <div className="p-2.5 bg-amber-500/10 text-amber-500 rounded-full">
-                <QrCode className="h-8 w-8" />
-              </div>
-              
-              <div className="space-y-1">
-                <h3 className="font-bold text-slate-100 text-sm">UPI Payment Gateway</h3>
-                <p className="text-xs text-slate-400">Scan code to pay creditor portfolio directly</p>
-              </div>
-
-              {/* Amount Details card */}
-              <div className="bg-slate-950 border border-slate-850 p-4 rounded-xl w-full text-center">
-                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Amount Due</p>
-                <p className="text-2xl font-extrabold text-amber-500 font-mono mt-1">₹{qrModalAmount}</p>
-                <p className="text-[10px] text-slate-400 font-semibold mt-1">Paying: {qrModalUser.name}</p>
-              </div>
-
-              {/* QR Code image */}
-              <a 
-                href={`upi://pay?pa=${qrModalUser.email.split("@")[0]}@upi&pn=${encodeURIComponent(qrModalUser.name)}&am=${qrModalAmount}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="p-3 bg-white rounded-xl border border-slate-850 max-w-[200px] w-full block hover:scale-[1.02] transition-transform"
-                title="Tap to open in UPI App"
+      {qrModalUser && (() => {
+        const modalUpiId = qrModalUser.upiId || `${qrModalUser.email.split("@")[0]}@upi`;
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+            <div className="bg-[#0F172A] border border-slate-800 rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl relative">
+              <button 
+                onClick={() => { setQrModalUser(null); setQrModalId(null); }}
+                className="absolute right-4 top-4 text-slate-400 hover:text-slate-200 transition-colors"
               >
-                <img 
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=${qrModalUser.email.split("@")[0]}@upi&pn=${encodeURIComponent(qrModalUser.name)}&am=${qrModalAmount}`} 
-                  alt="UPI QR Code" 
-                  className="w-full h-auto object-contain mx-auto"
-                  referrerPolicy="no-referrer"
-                />
-                <span className="text-[9px] text-slate-500 font-bold block mt-1.5 uppercase tracking-wide">Tap to Open UPI App</span>
-              </a>
+                <X className="h-5 w-5" />
+              </button>
 
-              <div className="w-full space-y-2">
-                <div className="bg-slate-950 p-2 border border-slate-900 rounded-xl flex items-center justify-between text-xs font-mono text-slate-400">
-                  <span className="truncate">ID: {qrModalUser.email.split("@")[0]}@upi</span>
-                  <button
-                    onClick={() => {
-                      const upiId = `${qrModalUser.email.split("@")[0]}@upi`;
-                      navigator.clipboard.writeText(upiId);
-                      setCopiedUPI(true);
-                      setTimeout(() => setCopiedUPI(false), 2000);
-                    }}
-                    className="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-[10px] text-slate-300 rounded border border-slate-800 font-bold font-sans cursor-pointer shrink-0 ml-1"
-                  >
-                    {copiedUPI ? "Copied!" : "Copy ID"}
-                  </button>
+              <div className="p-6 flex flex-col items-center text-center space-y-4">
+                <div className="p-2.5 bg-amber-500/10 text-amber-500 rounded-full">
+                  <QrCode className="h-8 w-8" />
+                </div>
+                
+                <div className="space-y-1">
+                  <h3 className="font-bold text-slate-100 text-sm">UPI Payment Gateway</h3>
+                  <p className="text-xs text-slate-400">Scan code to pay creditor portfolio directly</p>
                 </div>
 
-                <a
-                  href={`upi://pay?pa=${qrModalUser.email.split("@")[0]}@upi&pn=${encodeURIComponent(qrModalUser.name)}&am=${qrModalAmount}`}
+                {/* Amount Details card */}
+                <div className="bg-slate-950 border border-slate-850 p-4 rounded-xl w-full text-center">
+                  <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Amount Due</p>
+                  <p className="text-2xl font-extrabold text-amber-500 font-mono mt-1">₹{qrModalAmount}</p>
+                  <p className="text-[10px] text-slate-400 font-semibold mt-1">Paying: {qrModalUser.name}</p>
+                </div>
+
+                {/* QR Code image */}
+                <a 
+                  href={`upi://pay?pa=${modalUpiId}&pn=${encodeURIComponent(qrModalUser.name)}&am=${qrModalAmount}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full block bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20 py-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer"
+                  className="p-3 bg-white rounded-xl border border-slate-850 max-w-[200px] w-full block hover:scale-[1.02] transition-transform"
+                  title="Tap to open in UPI App"
                 >
-                  Open in UPI App
+                  <img 
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=${modalUpiId}&pn=${encodeURIComponent(qrModalUser.name)}&am=${qrModalAmount}`} 
+                    alt="UPI QR Code" 
+                    className="w-full h-auto object-contain mx-auto"
+                    referrerPolicy="no-referrer"
+                  />
+                  <span className="text-[9px] text-slate-500 font-bold block mt-1.5 uppercase tracking-wide">Tap to Open UPI App</span>
                 </a>
-              </div>
 
-              <p className="text-[9px] text-slate-500 font-medium">
-                Uses standard Bharat UPI protocol. Transfer directly to UPI handle linked by {qrModalUser.name.split(" ")[0]}.
-              </p>
+                <div className="w-full space-y-2">
+                  <div className="bg-slate-950 p-2 border border-slate-900 rounded-xl flex items-center justify-between text-xs font-mono text-slate-400">
+                    <span className="truncate">ID: {modalUpiId}</span>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(modalUpiId);
+                        setCopiedUPI(true);
+                        setTimeout(() => setCopiedUPI(false), 2000);
+                      }}
+                      className="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-[10px] text-slate-300 rounded border border-slate-800 font-bold font-sans cursor-pointer shrink-0 ml-1"
+                    >
+                      {copiedUPI ? "Copied!" : "Copy ID"}
+                    </button>
+                  </div>
+
+                  <a
+                    href={`upi://pay?pa=${modalUpiId}&pn=${encodeURIComponent(qrModalUser.name)}&am=${qrModalAmount}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full block bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20 py-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer"
+                  >
+                    Open in UPI App
+                  </a>
+                </div>
+
+                <p className="text-[9px] text-slate-500 font-medium">
+                  Uses standard Bharat UPI protocol. Transfer directly to UPI handle linked by {qrModalUser.name.split(" ")[0]}.
+                </p>
 
               {/* Completion buttons */}
               <div className="w-full flex gap-3 border-t border-slate-800/80 pt-4 mt-2">
@@ -384,7 +404,7 @@ export const SettlementView: React.FC = () => {
             </div>
           </div>
         </div>
-      )}
+      )})()}
     </div>
   );
 };

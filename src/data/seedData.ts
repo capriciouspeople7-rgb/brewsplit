@@ -11,6 +11,7 @@ export const SAMPLE_USERS: UserProfile[] = [
     role: "admin",
     profileImage: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
     qrCodeImage: "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=sameer@upi&pn=Sameer%20Malhotra&am=0",
+    upiId: "sameer@upi",
     createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
   },
   {
@@ -21,6 +22,7 @@ export const SAMPLE_USERS: UserProfile[] = [
     role: "manager",
     profileImage: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80",
     qrCodeImage: "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=rahul@upi&pn=Rahul%20Sharma&am=0",
+    upiId: "rahul@upi",
     createdAt: new Date(Date.now() - 25 * 24 * 60 * 60 * 1000).toISOString()
   },
   {
@@ -31,6 +33,7 @@ export const SAMPLE_USERS: UserProfile[] = [
     role: "manager",
     profileImage: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80",
     qrCodeImage: "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=priya@upi&pn=Priya%20Patel&am=0",
+    upiId: "priya@upi",
     createdAt: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString()
   },
   {
@@ -41,6 +44,7 @@ export const SAMPLE_USERS: UserProfile[] = [
     role: "crew",
     profileImage: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80",
     qrCodeImage: "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=ashu@upi&pn=Ashutosh%20Goel&am=0",
+    upiId: "ashu@upi",
     createdAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString()
   },
   {
@@ -51,6 +55,7 @@ export const SAMPLE_USERS: UserProfile[] = [
     role: "crew",
     profileImage: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=200&q=80",
     qrCodeImage: "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=divya@upi&pn=Divya%20Rao&am=0",
+    upiId: "divya@upi",
     createdAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString()
   }
 ];

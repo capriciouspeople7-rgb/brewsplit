@@ -263,6 +263,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           email.toLowerCase() === "capriciouspeople7@gmail.com";
         const role: UserRole = !hasAdmin || isSameerOrAdminEmail ? "admin" : "crew";
         
+        const defaultUpiId = `${email.split("@")[0]}@upi`;
         const newProfile: UserProfile = {
           id: currentUser.uid,
           name,
@@ -270,7 +271,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           phone: "",
           role,
           profileImage: `https://api.dicebear.com/7.x/bottts/svg?seed=${currentUser.uid}`,
-          qrCodeImage: `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=${email.split("@")[0]}@upi&pn=${encodeURIComponent(name)}&am=0`,
+          qrCodeImage: `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=${defaultUpiId}&pn=${encodeURIComponent(name)}&am=0`,
+          upiId: defaultUpiId,
           createdAt: new Date().toISOString()
         };
         

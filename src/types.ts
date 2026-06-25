@@ -8,6 +8,7 @@ export interface UserProfile {
   role: UserRole;
   profileImage: string;
   qrCodeImage: string; // base64 or URL
+  upiId?: string; // Dedicated UPI ID added by Admin
   password?: string; // Optional password assigned by Admin
   createdAt: string;
 }

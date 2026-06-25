@@ -24,6 +24,7 @@ export const CrewView: React.FC = () => {
   const [role, setRole] = useState<UserRole>("crew");
   const [profileImage, setProfileImage] = useState("");
   const [qrCodeImage, setQrCodeImage] = useState("");
+  const [upiId, setUpiId] = useState("");
   const [password, setPassword] = useState("");
   
   const [qrPreview, setQrPreview] = useState("");
@@ -58,6 +59,7 @@ export const CrewView: React.FC = () => {
     setRole("crew");
     setProfileImage("");
     setQrCodeImage("");
+    setUpiId("");
     setPassword("");
     setPhotoPreview("");
     setQrPreview("");
@@ -73,6 +75,7 @@ export const CrewView: React.FC = () => {
     setRole(user.role);
     setProfileImage(user.profileImage);
     setQrCodeImage(user.qrCodeImage);
+    setUpiId(user.upiId || "");
     setPassword(user.password || "");
     setPhotoPreview(user.profileImage);
     setQrPreview(user.qrCodeImage);
@@ -93,7 +96,8 @@ export const CrewView: React.FC = () => {
 
     try {
       const finalProfileImage = profileImage || `https://api.dicebear.com/7.x/bottts/svg?seed=${name}`;
-      const finalQrCodeImage = qrCodeImage || `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=${email.split("@")[0]}@upi&pn=${encodeURIComponent(name)}&am=0`;
+      const finalUpiId = upiId || `${email.split("@")[0]}@upi`;
+      const finalQrCodeImage = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=${encodeURIComponent(finalUpiId)}&pn=${encodeURIComponent(name)}&am=0`;
 
       if (editingUser) {
         // Update
@@ -104,6 +108,7 @@ export const CrewView: React.FC = () => {
           role,
           profileImage: finalProfileImage,
           qrCodeImage: finalQrCodeImage,
+          upiId: finalUpiId,
           password: password || ""
         });
       } else {
@@ -117,6 +122,7 @@ export const CrewView: React.FC = () => {
           role,
           profileImage: finalProfileImage,
           qrCodeImage: finalQrCodeImage,
+          upiId: finalUpiId,
           password: password || ""
         });
       }
@@ -450,30 +456,45 @@ export const CrewView: React.FC = () => {
                 </div>
               </div>
 
-              {/* UPI QR Code Upload */}
-              <div className="space-y-2 border-t border-slate-800/50 pt-3 pb-2">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">UPI Payment QR Code</label>
-                <div className="flex items-center gap-3 bg-slate-950/40 p-3 rounded-xl border border-slate-800/80">
-                  <div className="h-12 w-12 rounded border border-slate-800 bg-slate-950 flex items-center justify-center shrink-0 overflow-hidden">
-                    {qrPreview ? (
-                      <img src={qrPreview} alt="QR Code" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
-                    ) : (
-                      <QrCode className="h-5 w-5 text-slate-600" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-850 hover:bg-slate-800 border border-slate-700/80 rounded-lg text-[10px] font-bold text-slate-300 cursor-pointer transition-colors">
-                      <Upload className="h-3 w-3" /> Upload QR Code
-                      <input 
-                        type="file" 
-                        accept="image/*" 
-                        onChange={(e) => handleImageUpload(e, "qr")} 
-                        className="hidden" 
+              {/* UPI ID Input */}
+              <div className="space-y-1 border-t border-slate-800/50 pt-3 pb-2">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                  <CreditCard className="h-3.5 w-3.5 text-amber-500" /> UPI ID
+                </label>
+                <input
+                  type="text"
+                  value={upiId}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setUpiId(val);
+                    if (val) {
+                      setQrPreview(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=upi://pay?pa=${encodeURIComponent(val)}&pn=${encodeURIComponent(name || "Crew")}&am=0`);
+                    } else {
+                      setQrPreview("");
+                    }
+                  }}
+                  placeholder="e.g. sameer@okaxis or 9876543210@upi"
+                  className="w-full bg-slate-950 border border-slate-800/80 focus:border-amber-500/50 rounded-xl py-2.5 px-3.5 text-xs text-slate-200 focus:outline-none"
+                />
+                <p className="text-[9px] text-slate-500 mt-1 leading-normal">
+                  Dedicated UPI payment address. If left blank, we will default to "{email ? email.split("@")[0] : "username"}@upi".
+                </p>
+                {upiId && (
+                  <div className="mt-2.5 flex items-center gap-3 bg-slate-950/40 p-2.5 rounded-xl border border-slate-900 animate-fade-in">
+                    <div className="h-10 w-10 bg-white p-0.5 rounded overflow-hidden shrink-0">
+                      <img 
+                        src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(name || "Crew")}&am=0`} 
+                        alt="Dynamic QR Preview" 
+                        className="h-full w-full object-contain" 
+                        referrerPolicy="no-referrer" 
                       />
-                    </label>
-                    <p className="text-[9px] text-slate-500 mt-1">Accepts any UPI standard QR image file</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-emerald-400 font-extrabold">QR Generated Successfully</p>
+                      <p className="text-[9px] text-slate-500 font-medium font-mono truncate max-w-[240px]">{upiId}</p>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               {/* Actions Footer */}

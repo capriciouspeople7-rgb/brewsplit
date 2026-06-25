@@ -375,84 +375,86 @@ export const DashboardView: React.FC<{ setView: (v: string) => void }> = ({ setV
       )}
 
       {/* Payee QR Code Modal */}
-      {activePayee && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0F172A] border border-slate-850 p-6 rounded-3xl max-w-sm w-full shadow-2xl space-y-5 text-center relative overflow-hidden animate-in fade-in-50 zoom-in-95 duration-200">
-            <button
-              onClick={() => setActivePayee(null)}
-              className="absolute right-4 top-4 text-slate-500 hover:text-slate-300 transition-colors cursor-pointer"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            
-            <div className="space-y-1">
-              <span className="text-[10px] text-amber-500 font-extrabold tracking-wider uppercase bg-amber-500/10 px-2.5 py-1 rounded-full">
-                Scan & Settle Instant UPI
-              </span>
-              <h4 className="text-sm font-bold text-slate-200 pt-2">Pay {activePayee.name}</h4>
-              <p className="text-slate-400 text-xs">Owed Amount: <span className="text-amber-500 font-mono font-extrabold">₹{payeeAmount}</span></p>
-            </div>
-
-             <a 
-              href={`upi://pay?pa=${activePayee.email.split("@")[0]}@upi&pn=${encodeURIComponent(activePayee.name)}&am=${payeeAmount}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-white p-4 rounded-2xl inline-block shadow-md mx-auto border-4 border-slate-850 hover:scale-[1.02] transition-transform block cursor-pointer"
-              title="Tap to open in UPI App"
-            >
-              <img 
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=upi://pay?pa=${activePayee.email.split("@")[0]}@upi&pn=${encodeURIComponent(activePayee.name)}&am=${payeeAmount}`}
-                alt="UPI QR Code"
-                className="h-48 w-48 mx-auto"
-              />
-              <span className="text-[9px] text-slate-500 font-bold block mt-1.5 uppercase tracking-wide">Tap to Open UPI App</span>
-            </a>
-
-            <div className="space-y-3 pt-2">
-              <div className="bg-slate-950 p-2 border border-slate-900 rounded-xl flex items-center justify-between text-xs font-mono text-slate-400">
-                <span className="truncate">ID: {activePayee.email.split("@")[0]}@upi</span>
-                <button
-                  onClick={() => {
-                    const upiId = `${activePayee.email.split("@")[0]}@upi`;
-                    navigator.clipboard.writeText(upiId);
-                    setCopiedUPI(true);
-                    setTimeout(() => setCopiedUPI(false), 2000);
-                  }}
-                  className="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-[10px] text-slate-300 rounded border border-slate-800 font-bold font-sans cursor-pointer shrink-0 ml-1"
-                >
-                  {copiedUPI ? "Copied!" : "Copy ID"}
-                </button>
+      {activePayee && (() => {
+        const payeeUpiId = activePayee.upiId || `${activePayee.email.split("@")[0]}@upi`;
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-[#0F172A] border border-slate-850 p-6 rounded-3xl max-w-sm w-full shadow-2xl space-y-5 text-center relative overflow-hidden animate-in fade-in-50 zoom-in-95 duration-200">
+              <button
+                onClick={() => setActivePayee(null)}
+                className="absolute right-4 top-4 text-slate-500 hover:text-slate-300 transition-colors cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+              
+              <div className="space-y-1">
+                <span className="text-[10px] text-amber-500 font-extrabold tracking-wider uppercase bg-amber-500/10 px-2.5 py-1 rounded-full">
+                  Scan & Settle Instant UPI
+                </span>
+                <h4 className="text-sm font-bold text-slate-200 pt-2">Pay {activePayee.name}</h4>
+                <p className="text-slate-400 text-xs">Owed Amount: <span className="text-amber-500 font-mono font-extrabold">₹{payeeAmount}</span></p>
               </div>
 
-              <div className="flex flex-col gap-2.5">
-                <a
-                  href={`upi://pay?pa=${activePayee.email.split("@")[0]}@upi&pn=${encodeURIComponent(activePayee.name)}&am=${payeeAmount}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full block bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20 py-2.5 rounded-xl text-xs font-bold transition-all text-center cursor-pointer"
-                >
-                  Open in UPI App
-                </a>
+               <a 
+                href={`upi://pay?pa=${payeeUpiId}&pn=${encodeURIComponent(activePayee.name)}&am=${payeeAmount}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-white p-4 rounded-2xl inline-block shadow-md mx-auto border-4 border-slate-850 hover:scale-[1.02] transition-transform block cursor-pointer"
+                title="Tap to open in UPI App"
+              >
+                <img 
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=upi://pay?pa=${payeeUpiId}&pn=${encodeURIComponent(activePayee.name)}&am=${payeeAmount}`}
+                  alt="UPI QR Code"
+                  className="h-48 w-48 mx-auto"
+                />
+                <span className="text-[9px] text-slate-500 font-bold block mt-1.5 uppercase tracking-wide">Tap to Open UPI App</span>
+              </a>
 
-                <div className="grid grid-cols-2 gap-3.5 pt-1.5 border-t border-slate-800/80">
+              <div className="space-y-3 pt-2">
+                <div className="bg-slate-950 p-2 border border-slate-900 rounded-xl flex items-center justify-between text-xs font-mono text-slate-400">
+                  <span className="truncate">ID: {payeeUpiId}</span>
                   <button
-                    onClick={() => { setActivePayee(null); setActiveSettlementId(null); }}
-                    className="py-2.5 bg-slate-950 border border-slate-800 hover:bg-slate-900 text-slate-300 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                    onClick={() => {
+                      navigator.clipboard.writeText(payeeUpiId);
+                      setCopiedUPI(true);
+                      setTimeout(() => setCopiedUPI(false), 2000);
+                    }}
+                    className="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-[10px] text-slate-300 rounded border border-slate-800 font-bold font-sans cursor-pointer shrink-0 ml-1"
                   >
-                    Close
+                    {copiedUPI ? "Copied!" : "Copy ID"}
                   </button>
-                  <button
-                    onClick={handleConfirmPaid}
-                    className="py-2.5 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-extrabold rounded-xl text-xs transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                </div>
+
+                <div className="flex flex-col gap-2.5">
+                  <a
+                    href={`upi://pay?pa=${payeeUpiId}&pn=${encodeURIComponent(activePayee.name)}&am=${payeeAmount}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full block bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20 py-2.5 rounded-xl text-xs font-bold transition-all text-center cursor-pointer"
                   >
-                    Confirm Paid
-                  </button>
+                    Open in UPI App
+                  </a>
+
+                  <div className="grid grid-cols-2 gap-3.5 pt-1.5 border-t border-slate-800/80">
+                    <button
+                      onClick={() => { setActivePayee(null); setActiveSettlementId(null); }}
+                      className="py-2.5 bg-slate-950 border border-slate-800 hover:bg-slate-900 text-slate-300 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                    >
+                      Close
+                    </button>
+                    <button
+                      onClick={handleConfirmPaid}
+                      className="py-2.5 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-extrabold rounded-xl text-xs transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      Confirm Paid
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* KPI Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
